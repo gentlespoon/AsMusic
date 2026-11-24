@@ -6,6 +6,9 @@ import { Virtuoso, type ListRange, type VirtuosoHandle } from "react-virtuoso";
 import { libraryFlexFillSx } from "@ui/shared/LibraryVirtuosoFill";
 import { VirtuosoMuiList } from "@ui/shared/virtuosoMuiList";
 import type { PlayerViewState } from "@ui/player/core/types";
+import { usePlayerActions } from "@ui/contexts/PlayerContext";
+import { dragRowShift } from "./playingQueueDrag";
+import { usePlayingQueueDrag } from "./usePlayingQueueDrag";
 import { PlayingQueueViewRow } from "./PlayingQueueViewRow";
 import {
   PLAYING_QUEUE_ROW_HEIGHT,
@@ -17,13 +20,17 @@ import {
 export type PlayingQueueViewListProps = {
   state: PlayerViewState;
   onPlayIndex: (index: number) => void;
-  onOpenRowMenu: (anchor: HTMLElement, index: number) => void;
+  onPlayNextIndex: (index: number) => void;
+  onDuplicateIndex: (index: number) => void;
+  onRemoveIndex: (index: number) => void;
 };
 
 export function PlayingQueueViewList({
   state,
   onPlayIndex,
-  onOpenRowMenu,
+  onPlayNextIndex,
+  onDuplicateIndex,
+  onRemoveIndex,
 }: PlayingQueueViewListProps) {
   const t = useT();
   const queue = state.queue;
@@ -31,6 +38,8 @@ export function PlayingQueueViewList({
   const fillRef = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
   const virtuosoRef = useRef<VirtuosoHandle>(null);
+  const scrollerRef = useRef<HTMLElement | null>(null);
+  const { reorderQueue } = usePlayerActions();
   const [start, setStart] = useState(() =>
     playingQueueWindowStart(currentIndex ?? 0, queue.length),
   );
@@ -99,6 +108,12 @@ export function PlayingQueueViewList({
     setStart(next.start);
   }, []);
 
+  const { drag, onRowPointerDown } = usePlayingQueueDrag({
+    scrollerRef,
+    windowStartRef: startRef,
+    lengthRef,
+    onReorder: reorderQueue,
+  });
   const prevIndex = useRef<number | null>(null);
   useEffect(() => {
     const prev = prevIndex.current;
@@ -140,6 +155,9 @@ export function PlayingQueueViewList({
           {height > 0 && (
             <Virtuoso
               ref={virtuosoRef}
+              scrollerRef={(el) => {
+                scrollerRef.current = el instanceof HTMLElement ? el : null;
+              }}
               style={{ height, width: "100%" }}
               data={windowItems}
               fixedItemHeight={PLAYING_QUEUE_ROW_HEIGHT}
@@ -152,9 +170,15 @@ export function PlayingQueueViewList({
                 return (
                   <PlayingQueueViewRow
                     item={item}
+                    index={absoluteIndex}
                     selected={currentIndex === absoluteIndex}
-                    onPlay={() => onPlayIndex(absoluteIndex)}
-                    onOpenMenu={(anchor) => onOpenRowMenu(anchor, absoluteIndex)}
+                    onPlayIndex={onPlayIndex}
+                    onPlayNextIndex={onPlayNextIndex}
+                    onDuplicateIndex={onDuplicateIndex}
+                    onRemoveIndex={onRemoveIndex}
+                    onPointerDown={onRowPointerDown}
+                    shiftY={dragRowShift(absoluteIndex, drag)}
+                    dragging={drag?.rowId === item.rowId}
                   />
                 );
               }}

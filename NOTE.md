@@ -20,3 +20,8 @@ Subsonic playlists are **per server account**, not per music-folder (`libraryId`
 - Player **Add to playlist** lists server playlists for the current track's server plus all local playlists.
 
 Relevant code: `PlaylistListView.tsx`, `PlaylistListViewCreateDialog.tsx`, `LocalPlaylistSongListView.tsx`, `useLibraryBrowserPlaylists.tsx`, `usePlayerFullScreenTrackActions.ts`, `LibraryBrowseCacheContext.tsx`, `packages/core/src/localPlaylists/*`.
+
+## Navigation while playing (react-router v7 upgrade)
+
+- `apps/web/src/main.tsx` deliberately omits `v7_startTransition`. With it, route changes render as React transitions, and continuous playback updates (transport ticks every 200 ms) kept interrupting them, so navigation never committed until playback paused.
+- React Router v7 wraps navigations in `startTransition` by default. Before upgrading, either opt out, or make sure nothing sets React state continuously during playback (progress animation already writes to the DOM directly in `useSmoothPlayedFraction`).

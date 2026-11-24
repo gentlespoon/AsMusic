@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { useLibraryBrowseActions } from '@ui/contexts/LibraryBrowseCacheContext';
+import { usePlayStatsVersion } from '@ui/contexts/libraryPlayStatsStore';
 import type { RecommendationsSection } from '../../browser/libraryNavigationUrl';
 import {
   selectMostPlayedSongEntries,
@@ -24,14 +26,26 @@ export function RecommendationsListView({
   onBack: () => void;
 }) {
   const { songEntries } = handlers;
+  const { playStats } = useLibraryBrowseActions();
+  const playStatsVersion = usePlayStatsVersion(playStats);
+
+  // Play counts that changed since the last disk load live in the overlay, not in `songEntries`.
+  const entriesWithStats = useMemo(() => {
+    if (playStats.size === 0) return songEntries;
+    return songEntries.map((entry) => {
+      const song = playStats.applyTo(entry.song, entry.serverId, entry.artworkScope.libraryId);
+      return song === entry.song ? entry : { ...entry, song };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [songEntries, playStats, playStatsVersion]);
 
   const lists = useMemo(
     () => ({
-      new: selectNewestSongEntries(songEntries),
-      recent: selectRecentlyPlayedSongEntries(songEntries),
-      played: selectMostPlayedSongEntries(songEntries),
+      new: selectNewestSongEntries(entriesWithStats),
+      recent: selectRecentlyPlayedSongEntries(entriesWithStats),
+      played: selectMostPlayedSongEntries(entriesWithStats),
     }),
-    [songEntries]
+    [entriesWithStats]
   );
 
   if (section != null) {

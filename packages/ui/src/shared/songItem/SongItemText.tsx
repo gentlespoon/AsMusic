@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { ListItemText } from "@mui/material";
 import { textSlotProps } from "./constants";
 
-export function SongItemText({
+/** Memoized: `title` and the default `secondary` line are strings, so rows skip MUI text re-renders. */
+export const SongItemText = memo(function SongItemText({
   title,
   secondary,
   noWrapSecondary,
@@ -22,4 +23,4 @@ export function SongItemText({
       }}
     />
   );
-}
+});

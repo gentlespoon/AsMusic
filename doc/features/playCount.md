@@ -110,6 +110,7 @@ type TrackPlaybackStartedEvent = {
 | **Pending queue** | JSON array in `secureStorage` (`asmusic-pending-play-scrobbles-v1`) |
 | **Catalog baseline** | Full `search3` replace via [`librarySync.md`](./librarySync.md); may include server `playCount` / `played` |
 | **Opportunistic** | `api.getSong` → merge `serverPlayCount + pendingCount` → `patchSong` (never blocks UI) |
+| **In-memory overlay** | `LibraryPlayStatsStore` (`packages/ui/src/contexts/libraryPlayStatsStore.ts`); see below |
 
 **Flush triggers:** after `recordTrackPlayed`, after queue hydration on launch, browser `online`, 5‑minute interval while open, and explicitly via `flushPendingLibraryMutations` before library sync.
 
@@ -123,6 +124,8 @@ Merge rule: `display = (remote.playCount ?? 0) + pendingCountForTrack(...)`. Fai
 **Cold start:** hydrate pending queue from disk and attempt flush. Do **not** re-add pending counts onto song rows — disk already has optimistic `playCount` from earlier `patchSong`.
 
 **After library sync:** `reloadCachedSongsFromDisk` reads server rows, then `mergePendingLibraryMutationsIntoSlices` adds still-pending star intents and play deltas (and `patchSong`s) **before** the first `setSlices`, so the UI does not briefly show wiped local state.
+
+**In-memory overlay:** `applyLocalPlayIncrement` and `refreshTrackPlayCount` patch disk and then write the new `playCount` / `played` to `LibraryPlayStatsStore`. They do **not** call `setSlices`, because rebuilding `slices` re-derives every catalog list (albums, artists, sorted songs) on each track start and finish. The overlay is cleared whenever slices are replaced from disk (initial scope load, `reloadCachedSongsFromDisk`), since disk already holds the patched values. Readers that show play stats apply it: `RecommendationsListView` (via `playStats.applyTo`) and `PlayerFullScreen` (track details). Get the store from `useLibraryBrowseActions().playStats` and subscribe with `usePlayStatsVersion`. `applyLocalStarState` also applies the overlay before patching a song, so a star toggle never writes a stale count back to disk.
 
 ## Mutations
 

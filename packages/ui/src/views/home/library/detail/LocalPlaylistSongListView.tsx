@@ -189,8 +189,10 @@ export function LocalPlaylistSongListView({
     [ensureLibraryNames, libraryDisplayName, serverDisplayName],
   );
 
+  const hasLoadedRef = useRef(false);
   const loadRows = useCallback(async () => {
-    setLoading(true);
+    // Background refreshes (e.g. song cache updates on playback) keep the list visible.
+    if (!hasLoadedRef.current) setLoading(true);
     setLoadError(null);
     try {
       const serverConfigs = servers.map((s) => ({
@@ -228,6 +230,7 @@ export function LocalPlaylistSongListView({
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : "Could not load playlist");
     } finally {
+      hasLoadedRef.current = true;
       setLoading(false);
     }
   }, [

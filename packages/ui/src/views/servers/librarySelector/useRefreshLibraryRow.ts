@@ -6,7 +6,7 @@ import {
   refreshPlaylistCacheForServer,
   waitForServerLibraryScan,
 } from '@asmusic/core';
-import { useServerAndLibrary, useLibraryBrowseCache } from '@ui/contexts';
+import { useServerAndLibrary, useLibraryBrowseActions } from '@ui/contexts';
 import { useHost } from '@ui/host/HostContext';
 import {
   getServerLibraryRescanBeforeSyncEnabled,
@@ -18,7 +18,7 @@ export function useRefreshLibraryRow() {
   const t = useT();
   const host = useHost();
   const { servers, getApiForServer, isLibraryActive } = useServerAndLibrary();
-  const { reloadCachedSongsFromDisk, flushPendingLibraryMutations } = useLibraryBrowseCache();
+  const { reloadCachedSongsFromDisk, flushPendingLibraryMutations } = useLibraryBrowseActions();
   const [refreshingKey, setRefreshingKey] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
 

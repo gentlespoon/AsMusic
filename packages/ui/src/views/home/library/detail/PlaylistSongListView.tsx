@@ -119,7 +119,13 @@ export function PlaylistSongListView({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
 
+  // Keep volatile props in refs so playback-driven cache updates (new `cachedSongs`/`api`
+  // identities) do not refetch and blank the list when a track is tapped.
+  const latest = useRef({ api, cachedSongs, playlistTitle });
+  latest.current = { api, cachedSongs, playlistTitle };
+  const hasCachedSongs = cachedSongs.length > 0;
   const loadPlaylist = useCallback(async () => {
+    const { api, cachedSongs, playlistTitle } = latest.current;
     setLoading(true);
     setLoadError(null);
     setTracks([]);
@@ -139,7 +145,7 @@ export function PlaylistSongListView({
     } finally {
       setLoading(false);
     }
-  }, [api, host.libraryCache, serverKey, playlistId, cachedSongs, playlistTitle]);
+  }, [host.libraryCache, serverKey, playlistId, hasCachedSongs]);
 
   useEffect(() => {
     setSearch('');

@@ -26,7 +26,7 @@ import { PageCloseButton } from "@ui/shared/PageCloseButton";
 import { DownloadedSongListView } from "./DownloadedSongListView";
 import { DownloadingSongListView } from "./DownloadingSongListView";
 import { useHost } from "@ui/host/HostContext";
-import { useActiveLibraryScopes, useLibraryBrowseCache } from "@ui/contexts";
+import { useActiveLibraryScopes, useLibraryBrowseActions } from "@ui/contexts";
 import { useOfflineDownload } from "@ui/contexts/OfflineDownloadContext";
 import { libraryFlexFillSx } from "@ui/shared/LibraryVirtuosoFill";
 import { playerDockPaddingBottomSx } from "@ui/player/core/constants";
@@ -39,7 +39,7 @@ export function OfflineDownloadedView() {
   const navigate = useNavigate();
   const host = useHost();
   const activeScopes = useActiveLibraryScopes();
-  const { clearAllArtworkCache } = useLibraryBrowseCache();
+  const { clearAllArtworkCache } = useLibraryBrowseActions();
   const { cancelAllJobs } = useOfflineDownload();
   const [tab, setTab] = useState(0);
   const [activeBytes, setActiveBytes] = useState<number | null>(null);

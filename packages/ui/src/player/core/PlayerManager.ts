@@ -53,6 +53,8 @@ import type {
 } from "./types";
 import {
   PLAYBACK_QUEUE_STATE_KEY,
+  PLAYBACK_POSITION_STATE_KEY,
+  parsePersistedPosition,
   parsePersistedQueue,
   type PersistedPlaybackQueueV1,
 } from "./playbackQueuePersistence";
@@ -127,20 +129,6 @@ function filterQueueForKnownServers(
       s.username === it.username
     );
   });
-}
-
-function arrayMoveOne<T>(arr: T[], from: number, to: number): void {
-  if (
-    from === to ||
-    from < 0 ||
-    from >= arr.length ||
-    to < 0 ||
-    to > arr.length
-  )
-    return;
-  const [x] = arr.splice(from, 1);
-  const insert = to > from ? to - 1 : to;
-  arr.splice(insert, 0, x!);
 }
 
 export class PlayerManager {
@@ -576,19 +564,58 @@ export class PlayerManager {
     };
   }
 
+  /** Queue structure last written in full; position-only ticks skip rewriting it. */
+  /** Set when `this.queue` is mutated without replacing the array. */
+  private queueMutatedInPlace = false;
+
+  private lastFullPersist: {
+    queue: PlayerQueueItem[];
+    currentIndex: number | null;
+    loopQueue: boolean;
+    loopOne: boolean;
+  } | null = null;
+
   private async persistQueueStateNow(): Promise<void> {
     if (this.queue.length === 0 || this.currentIndex === null) {
+      this.lastFullPersist = null;
       try {
         await this.host.secureStorage.remove(PLAYBACK_QUEUE_STATE_KEY);
+        await this.host.secureStorage.remove(PLAYBACK_POSITION_STATE_KEY);
       } catch {
         /* ignore */
       }
       return;
     }
     try {
+      const last = this.lastFullPersist;
+      const unchanged =
+        last !== null &&
+        !this.queueMutatedInPlace &&
+        last.queue === this.queue &&
+        last.currentIndex === this.currentIndex &&
+        last.loopQueue === this.loopQueue &&
+        last.loopOne === this.loopOne;
+      if (unchanged) {
+        await this.host.secureStorage.set(
+          PLAYBACK_POSITION_STATE_KEY,
+          String(this.positionSeconds),
+        );
+        return;
+      }
+      this.queueMutatedInPlace = false;
+      this.lastFullPersist = {
+        queue: this.queue,
+        currentIndex: this.currentIndex,
+        loopQueue: this.loopQueue,
+        loopOne: this.loopOne,
+      };
       await this.host.secureStorage.set(
         PLAYBACK_QUEUE_STATE_KEY,
         JSON.stringify(this.buildPersistPayload()),
+      );
+      await this.host.secureStorage.set(
+        PLAYBACK_POSITION_STATE_KEY,
+        String(this.positionSeconds),
       );
     } catch {
       /* ignore */
@@ -597,7 +624,9 @@ export class PlayerManager {
 
   private async clearPersistedQueue(): Promise<void> {
     try {
+      this.lastFullPersist = null;
       await this.host.secureStorage.remove(PLAYBACK_QUEUE_STATE_KEY);
+      await this.host.secureStorage.remove(PLAYBACK_POSITION_STATE_KEY);
     } catch {
       /* ignore */
     }
@@ -628,7 +657,10 @@ export class PlayerManager {
       this.currentIndex = idx;
       this.loopQueue = parsed.loopQueue;
       this.loopOne = parsed.loopOne;
-      const restorePositionSeconds = parsed.positionSeconds;
+      const restorePositionSeconds =
+        parsePersistedPosition(
+          await this.host.secureStorage.get(PLAYBACK_POSITION_STATE_KEY),
+        ) ?? parsed.positionSeconds;
       this.loadError = null;
       this.emit();
       await Promise.all(
@@ -1326,6 +1358,7 @@ export class PlayerManager {
       this.schedulePersist();
       return;
     }
+    this.queueMutatedInPlace = true;
     this.queue.push(...normalized);
     this.emit();
     this.schedulePersist();
@@ -1354,6 +1387,7 @@ export class PlayerManager {
     }
     const idx = this.currentIndex;
     const insertAt = idx + 1;
+    this.queueMutatedInPlace = true;
     this.queue.splice(insertAt, 0, ...normalized);
     if (playFirst) {
       this.currentIndex = insertAt;
@@ -1429,6 +1463,7 @@ export class PlayerManager {
   duplicateQueueIndexToEnd(index: number): void {
     if (index < 0 || index >= this.queue.length) return;
     const src = this.queue[index]!;
+    this.queueMutatedInPlace = true;
     this.queue.push({ ...src, rowId: newQueueRowId() });
     this.emit();
     this.schedulePersist();
@@ -1442,8 +1477,11 @@ export class PlayerManager {
     const target = Math.min(cur + 1, this.queue.length - 1);
     if (index === cur || index === target) return;
 
+    this.queueMutatedInPlace = true;
+
     const moving = this.queue.splice(index, 1)[0]!;
     const insertionIndex = index < target ? target - 1 : target;
+    this.queueMutatedInPlace = true;
     this.queue.splice(insertionIndex, 0, moving);
 
     let newCur = cur;
@@ -1461,7 +1499,18 @@ export class PlayerManager {
       this.currentIndex !== null && this.queue[this.currentIndex]
         ? this.queue[this.currentIndex]!.rowId
         : null;
-    arrayMoveOne(this.queue, fromIndex, toIndex);
+    if (
+      fromIndex < 0 ||
+      fromIndex >= this.queue.length ||
+      toIndex < 0 ||
+      toIndex >= this.queue.length
+    )
+      return;
+    /* New array so the snapshot reference changes and memoized views re-render. */
+    const next = this.queue.slice();
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved!);
+    this.queue = next;
     if (playingRowId) {
       const ni = this.queue.findIndex((q) => q.rowId === playingRowId);
       this.currentIndex = ni >= 0 ? ni : this.currentIndex;
@@ -1475,6 +1524,8 @@ export class PlayerManager {
     const oldCount = this.queue.length;
     const wasCurrent = this.currentIndex === index;
     const idxBefore = this.currentIndex;
+
+    this.queueMutatedInPlace = true;
 
     this.queue.splice(index, 1);
 

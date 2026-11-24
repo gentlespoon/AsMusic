@@ -16,6 +16,10 @@ export function SongItem({
   coverArtId,
   fallbackCoverArtId,
   api,
+  sources,
+  selected,
+  rootProps,
+  onRemoveFromQueue,
   resolveCachedArtwork,
   resolveArtworkLocalFile,
   persistCachedArtwork,
@@ -56,6 +60,7 @@ export function SongItem({
   const showOverflowMenu = Boolean(
     onPlayNext ||
       onAppendToQueue ||
+      onRemoveFromQueue ||
       onViewArtist ||
       onViewAlbum ||
       menuOnDownload ||
@@ -83,6 +88,7 @@ export function SongItem({
       secondary={secondary}
       noWrapSecondary={noWrapSecondary}
       api={api}
+      sources={sources}
       coverArtId={coverArtId}
       fallbackCoverArtId={fallbackCoverArtId}
       resolveCachedArtwork={resolveCachedArtwork}
@@ -114,6 +120,8 @@ export function SongItem({
         onClick={onClick}
         hasTrailing={hasTrailing}
         unavailable={unavailable}
+        selected={selected}
+        rootProps={rootProps}
       />
       {showOverflowMenu ? (
         <SongItemActionsMenu
@@ -121,6 +129,7 @@ export function SongItem({
           onClose={() => setMenuAnchor(null)}
           onPlayNext={onPlayNext}
           onAppendToQueue={onAppendToQueue}
+          onRemoveFromQueue={onRemoveFromQueue}
           onViewArtist={onViewArtist}
           onViewAlbum={onViewAlbum}
           onDownload={menuOnDownload}

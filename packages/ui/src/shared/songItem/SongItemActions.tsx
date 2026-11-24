@@ -14,6 +14,7 @@ export function SongItemActions({
 }) {
   return (
     <Box
+      data-no-drag
       sx={{
         display: "flex",
         alignItems: "center",

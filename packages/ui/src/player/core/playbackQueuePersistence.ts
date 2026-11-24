@@ -2,6 +2,15 @@ import type { PlayerQueueItem } from './types';
 
 export const PLAYBACK_QUEUE_STATE_KEY = 'asmusic-playback-queue-v1';
 
+/** Small key holding only the playback position, so ticks do not rewrite the whole queue. */
+export const PLAYBACK_POSITION_STATE_KEY = 'asmusic-playback-position-v1';
+
+export function parsePersistedPosition(raw: string | null): number | null {
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 export type PersistedPlaybackQueueV1 = {
   v: 1;
   queue: PlayerQueueItem[];

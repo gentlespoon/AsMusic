@@ -10,6 +10,7 @@ export function SongItemActionsMenu({
   onViewAlbum,
   onDownload,
   onRemoveDownload,
+  onRemoveFromQueue,
   isStarred,
   onToggleStar,
   t,
@@ -22,6 +23,7 @@ export function SongItemActionsMenu({
   onViewAlbum?: () => void;
   onDownload?: () => void;
   onRemoveDownload?: () => void;
+  onRemoveFromQueue?: () => void;
   isStarred?: boolean;
   onToggleStar?: () => void | Promise<void>;
   t: ReturnType<typeof useT>;
@@ -33,6 +35,7 @@ export function SongItemActionsMenu({
     !onViewAlbum &&
     !onDownload &&
     !onRemoveDownload &&
+    !onRemoveFromQueue &&
     !onToggleStar
   ) {
     return null;
@@ -78,6 +81,16 @@ export function SongItemActionsMenu({
           }}
         >
           {t("library.action.viewAlbum")}
+        </MenuItem>
+      ) : null}
+      {onRemoveFromQueue ? (
+        <MenuItem
+          onClick={() => {
+            onRemoveFromQueue();
+            onClose();
+          }}
+        >
+          {t("player.action.removeFromQueue")}
         </MenuItem>
       ) : null}
       {onToggleStar ? (

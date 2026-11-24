@@ -1,4 +1,5 @@
 ---
+inclusion: auto
 name: project-documentation
 description: >-
   Keep detailed per-feature docs under doc/features/ so future agents can

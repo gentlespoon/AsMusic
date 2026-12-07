@@ -95,7 +95,7 @@ export function ArtistAlbumListView({
   /** Total cached tracks for this artist (for the “All songs” row). */
   allSongsTrackCount: number;
   albums: AlbumID3[];
-  api: SubsonicAPI;
+  api: SubsonicAPI | null;
   initialReady: boolean;
   resolveCachedArtwork: (coverArtId: string) => Promise<LibraryArtworkCacheRow | null>;
   persistCachedArtwork?: PersistCachedArtwork;

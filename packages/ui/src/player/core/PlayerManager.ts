@@ -493,8 +493,17 @@ export class PlayerManager {
     const hasNext =
       idx !== null && len > 0 && (idx + 1 < len || this.loopQueue);
     const hasPrevious = idx !== null && len > 0 && (idx > 0 || this.loopQueue);
+    if (
+      !this.queueView ||
+      this.queueViewSource !== this.queue ||
+      this.queueViewStale
+    ) {
+      this.queueView = this.queue.slice();
+      this.queueViewSource = this.queue;
+      this.queueViewStale = false;
+    }
     this.snapshot = {
-      queue: this.queue,
+      queue: this.queueView,
       currentIndex: this.currentIndex,
       currentItem,
       positionSeconds: this.positionSeconds,
@@ -567,6 +576,15 @@ export class PlayerManager {
   /** Queue structure last written in full; position-only ticks skip rewriting it. */
   /** Set when `this.queue` is mutated without replacing the array. */
   private queueMutatedInPlace = false;
+  /** Queue array last exposed in the snapshot, and whether it needs a fresh copy. */
+  private queueView: PlayerQueueItem[] | null = null;
+  private queueViewSource: PlayerQueueItem[] | null = null;
+  private queueViewStale = false;
+  /** Call after mutating `this.queue` in place so views get a new array reference. */
+  private markQueueMutated(): void {
+    this.queueMutatedInPlace = true;
+    this.queueViewStale = true;
+  }
 
   private lastFullPersist: {
     queue: PlayerQueueItem[];
@@ -1358,7 +1376,7 @@ export class PlayerManager {
       this.schedulePersist();
       return;
     }
-    this.queueMutatedInPlace = true;
+    this.markQueueMutated();
     this.queue.push(...normalized);
     this.emit();
     this.schedulePersist();
@@ -1387,7 +1405,7 @@ export class PlayerManager {
     }
     const idx = this.currentIndex;
     const insertAt = idx + 1;
-    this.queueMutatedInPlace = true;
+    this.markQueueMutated();
     this.queue.splice(insertAt, 0, ...normalized);
     if (playFirst) {
       this.currentIndex = insertAt;
@@ -1435,6 +1453,7 @@ export class PlayerManager {
       const j = Math.floor(Math.random() * (i + 1));
       [this.queue[i], this.queue[j]] = [this.queue[j]!, this.queue[i]!];
     }
+    this.markQueueMutated();
     if (playingRowId) {
       const ni = this.queue.findIndex((q) => q.rowId === playingRowId);
       this.currentIndex = ni >= 0 ? ni : this.currentIndex;
@@ -1463,7 +1482,7 @@ export class PlayerManager {
   duplicateQueueIndexToEnd(index: number): void {
     if (index < 0 || index >= this.queue.length) return;
     const src = this.queue[index]!;
-    this.queueMutatedInPlace = true;
+    this.markQueueMutated();
     this.queue.push({ ...src, rowId: newQueueRowId() });
     this.emit();
     this.schedulePersist();
@@ -1477,11 +1496,11 @@ export class PlayerManager {
     const target = Math.min(cur + 1, this.queue.length - 1);
     if (index === cur || index === target) return;
 
-    this.queueMutatedInPlace = true;
+    this.markQueueMutated();
 
     const moving = this.queue.splice(index, 1)[0]!;
     const insertionIndex = index < target ? target - 1 : target;
-    this.queueMutatedInPlace = true;
+    this.markQueueMutated();
     this.queue.splice(insertionIndex, 0, moving);
 
     let newCur = cur;
@@ -1525,7 +1544,7 @@ export class PlayerManager {
     const wasCurrent = this.currentIndex === index;
     const idxBefore = this.currentIndex;
 
-    this.queueMutatedInPlace = true;
+    this.markQueueMutated();
 
     this.queue.splice(index, 1);
 

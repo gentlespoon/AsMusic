@@ -77,7 +77,7 @@ export function PlaylistSongListView({
   playlistTitle: string;
   cachedSongs: Child[];
   albums: AlbumID3[];
-  api: SubsonicAPI;
+  api: SubsonicAPI | null;
   initialReady: boolean;
   resolveCachedArtwork: (coverArtId: string, trackId: string) => Promise<LibraryArtworkCacheRow | null>;
   persistCachedArtworkForTrack?: (trackId: string) => PersistCachedArtwork;
@@ -124,6 +124,7 @@ export function PlaylistSongListView({
   const latest = useRef({ api, cachedSongs, playlistTitle });
   latest.current = { api, cachedSongs, playlistTitle };
   const hasCachedSongs = cachedSongs.length > 0;
+  const hasApi = api != null;
   const loadPlaylist = useCallback(async () => {
     const { api, cachedSongs, playlistTitle } = latest.current;
     setLoading(true);
@@ -145,7 +146,7 @@ export function PlaylistSongListView({
     } finally {
       setLoading(false);
     }
-  }, [host.libraryCache, serverKey, playlistId, hasCachedSongs]);
+  }, [host.libraryCache, serverKey, playlistId, hasCachedSongs, hasApi]);
 
   useEffect(() => {
     setSearch('');

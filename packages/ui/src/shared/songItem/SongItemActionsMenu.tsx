@@ -8,6 +8,7 @@ export function SongItemActionsMenu({
   onAppendToQueue,
   onViewArtist,
   onViewAlbum,
+  onAddToPlaylist,
   onDownload,
   onRemoveDownload,
   onRemoveFromQueue,
@@ -21,6 +22,7 @@ export function SongItemActionsMenu({
   onAppendToQueue?: () => void;
   onViewArtist?: () => void;
   onViewAlbum?: () => void;
+  onAddToPlaylist?: () => void;
   onDownload?: () => void;
   onRemoveDownload?: () => void;
   onRemoveFromQueue?: () => void;
@@ -33,6 +35,7 @@ export function SongItemActionsMenu({
     !onAppendToQueue &&
     !onViewArtist &&
     !onViewAlbum &&
+    !onAddToPlaylist &&
     !onDownload &&
     !onRemoveDownload &&
     !onRemoveFromQueue &&
@@ -101,6 +104,16 @@ export function SongItemActionsMenu({
           }}
         >
           {isStarred ? t("player.favorite.remove") : t("player.favorite.add")}
+        </MenuItem>
+      ) : null}
+      {onAddToPlaylist ? (
+        <MenuItem
+          onClick={() => {
+            onAddToPlaylist();
+            onClose();
+          }}
+        >
+          {t("player.action.addToPlaylist")}
         </MenuItem>
       ) : null}
       {onDownload ? (

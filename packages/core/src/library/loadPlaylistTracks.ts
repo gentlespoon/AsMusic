@@ -21,7 +21,8 @@ function tracksFromCachedEntryIds(trackIds: string[], cachedSongs: Child[]): Chi
  * Falls back to cached entry ids joined against the server song cache if the request fails.
  */
 export async function loadPlaylistTracks(args: {
-  api: SubsonicAPI;
+  /** Null skips the live request and uses the cached entry ids (offline / API not ready). */
+  api: SubsonicAPI | null;
   storage: LibraryCacheStorage;
   serverKey: string;
   playlistId: string;
@@ -32,6 +33,7 @@ export async function loadPlaylistTracks(args: {
   const scope = { serverKey };
 
   try {
+    if (!api) throw new Error('No API');
     const res = await api.getPlaylist({ id: playlistId });
     if (res.status === 'ok' && res.playlist) {
       const pl = res.playlist;

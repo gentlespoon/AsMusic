@@ -23,6 +23,7 @@ import {
   indexAlbumsById,
   isChildStarred,
   loadPlaylistTracks,
+  loadPlaylistTracksFromCache,
   type LibraryArtworkCacheRow,
   type SubsonicAPI,
 } from '@asmusic/core';
@@ -77,7 +78,7 @@ export function PlaylistSongListView({
   playlistTitle: string;
   cachedSongs: Child[];
   albums: AlbumID3[];
-  api: SubsonicAPI | null;
+  api: SubsonicAPI;
   initialReady: boolean;
   resolveCachedArtwork: (coverArtId: string, trackId: string) => Promise<LibraryArtworkCacheRow | null>;
   persistCachedArtworkForTrack?: (trackId: string) => PersistCachedArtwork;
@@ -124,29 +125,41 @@ export function PlaylistSongListView({
   const latest = useRef({ api, cachedSongs, playlistTitle });
   latest.current = { api, cachedSongs, playlistTitle };
   const hasCachedSongs = cachedSongs.length > 0;
-  const hasApi = api != null;
+  const loadSeq = useRef(0);
   const loadPlaylist = useCallback(async () => {
     const { api, cachedSongs, playlistTitle } = latest.current;
-    setLoading(true);
+    const args = { storage: host.libraryCache, serverKey, playlistId, playlistTitle, cachedSongs };
+    const requestId = ++loadSeq.current;
     setLoadError(null);
-    setTracks([]);
+    // Cache first: show known tracks immediately so a slow or stalled network never blanks the list.
+    let shownFromCache = false;
     try {
-      const result = await loadPlaylistTracks({
-        api,
-        storage: host.libraryCache,
-        serverKey,
-        playlistId,
-        playlistTitle,
-        cachedSongs,
-      });
+      const cached = await loadPlaylistTracksFromCache(args);
+      if (requestId !== loadSeq.current) return;
+      if (cached) {
+        shownFromCache = true;
+        setTracks(cached.tracks);
+        setLoading(false);
+      } else {
+        setTracks([]);
+        setLoading(true);
+      }
+    } catch {
+      setLoading(true);
+    }
+    try {
+      const result = await loadPlaylistTracks({ api, ...args });
+      if (requestId !== loadSeq.current) return;
       setResolvedTitle(result.title);
       setTracks(result.tracks);
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'Could not load playlist');
+      if (requestId !== loadSeq.current) return;
+      // Keep cached tracks when the refresh fails; only surface the error when nothing is shown.
+      if (!shownFromCache) setLoadError(e instanceof Error ? e.message : 'Could not load playlist');
     } finally {
-      setLoading(false);
+      if (requestId === loadSeq.current) setLoading(false);
     }
-  }, [host.libraryCache, serverKey, playlistId, hasCachedSongs, hasApi]);
+  }, [host.libraryCache, serverKey, playlistId, hasCachedSongs]);
 
   useEffect(() => {
     setSearch('');

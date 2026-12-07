@@ -444,7 +444,7 @@ export function LibraryBrowser() {
 
       <Box sx={{ ...libraryFlexFillSx, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {tab === 'albums' &&
-          (artistAlbumScope && !artistAlbumScope.allSongs && resolvedArtist ? (
+          (artistAlbumScope && !artistAlbumScope.allSongs && resolvedArtist && artistDetailApi ? (
             <ArtistAlbumListView
               artistName={artistAlbumScope.name}
               scrollRestorationKey={artistAlbumScope.id}
@@ -550,7 +550,7 @@ export function LibraryBrowser() {
               onDeletePlaylist={requestDeletePlaylist}
               setTrackStarred={setTrackStarred}
             />
-          ) : playlistScope && resolvedPlaylist?.kind === 'server' ? (
+          ) : playlistScope && resolvedPlaylist?.kind === 'server' && playlistDetailApi ? (
             <PlaylistSongListView
               playlistId={resolvedPlaylist.subsonicPlaylistId}
               scrollRestorationKey={playlistScope.id}
@@ -695,7 +695,7 @@ export function LibraryBrowser() {
         )}
 
         {tab === 'songs' &&
-          (albumSongScope && resolvedAlbum ? (
+          (albumSongScope && resolvedAlbum && albumDetailApi ? (
             <AlbumSongListView
               albumId={albumSongScope.id}
               scrollRestorationKey={albumSongScope.id}
@@ -723,7 +723,7 @@ export function LibraryBrowser() {
               onShufflePlayAll={shufflePlayAllAlbumTracks}
               setTrackStarred={setTrackStarred}
             />
-          ) : artistAlbumScope?.allSongs && resolvedArtist ? (
+          ) : artistAlbumScope?.allSongs && resolvedArtist && artistDetailApi ? (
             <ArtistAllSongListView
               artistName={artistAlbumScope.name}
               scrollRestorationKey={artistAlbumScope.id}

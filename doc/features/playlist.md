@@ -129,7 +129,7 @@ Not refreshed inside `refreshLibraryCache` (songs only). After a library song sy
 
 Mutations in context (`createPlaylist`, `deletePlaylist`, `addTrackToPlaylist`, `updatePlaylistMembership`) call Subsonic then `refreshPlaylistCacheForServer` again.
 
-Detail open always tries live `getPlaylist` via `loadPlaylistTracks` and updates the entry-id cache. On failure, falls back to cached entry ids ∩ merged song cache for that server (`fromCache: true`). Offline/cache-fallback membership load is **read-only** in the editor (save needs network).
+Detail open shows cached entries first (`loadPlaylistTracksFromCache`), then tries live `getPlaylist` via `loadPlaylistTracks` (request timeout 12s, see `createTimeoutFetch`) and updates the entry-id cache. A failed or stalled refresh keeps the cached list. On failure, falls back to cached entry ids ∩ merged song cache for that server (`fromCache: true`). Offline/cache-fallback membership load is **read-only** in the editor (save needs network).
 
 Server playlist rows survive per-library `deleteScope` (they are keyed only by `serverKey`).
 

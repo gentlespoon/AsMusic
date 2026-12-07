@@ -126,6 +126,8 @@ export function ServerAndLibraryProvider({ children }: { children: ReactNode }) 
   const [navidromeByServer, setNavidromeByServer] = useState<Record<string, NavidromeStreamCreds | null>>({});
   const navidromeByServerRef = useRef<Record<string, NavidromeStreamCreds | null>>({});
   const apiCacheRef = useRef<Map<string, SubsonicAPI>>(new Map());
+  /** In-flight/finished stream-credential refresh per server (network; may be slow on spotty signal). */
+  const hydrationRef = useRef<Map<string, Promise<void>>>(new Map());
 
   useEffect(() => {
     navidromeByServerRef.current = navidromeByServer;
@@ -231,6 +233,7 @@ export function ServerAndLibraryProvider({ children }: { children: ReactNode }) 
   const invalidateApiCache = useCallback((serverId?: string) => {
     if (serverId) {
       apiCacheRef.current.delete(serverId);
+      hydrationRef.current.delete(serverId);
       delete navidromeByServerRef.current[serverId];
       setNavidromeByServer((prev) => {
         const copy = { ...prev };
@@ -239,6 +242,7 @@ export function ServerAndLibraryProvider({ children }: { children: ReactNode }) 
       });
     } else {
       apiCacheRef.current.clear();
+      hydrationRef.current.clear();
       navidromeByServerRef.current = {};
       setNavidromeByServer({});
     }
@@ -287,8 +291,10 @@ export function ServerAndLibraryProvider({ children }: { children: ReactNode }) 
       const url = entry.serverUrl.replace(/\/$/, '');
       const auth: NavidromeAuth = { username: entry.username, password };
       const api = createNavidromeApi(url, auth);
-      await hydrateNavidrome(serverId, api);
       apiCacheRef.current.set(serverId, api);
+      // Client creation is local. Refresh stream creds in the background so a stalled
+      // network cannot keep callers (and the cached-library UI) waiting for the client.
+      hydrationRef.current.set(serverId, hydrateNavidrome(serverId, api));
       return api;
     },
     [servers, host, hydrateNavidrome]
@@ -297,6 +303,7 @@ export function ServerAndLibraryProvider({ children }: { children: ReactNode }) 
   const ensureStreamReady = useCallback(
     async (serverId: string): Promise<void> => {
       await getApiForServer(serverId);
+      await hydrationRef.current.get(serverId);
     },
     [getApiForServer]
   );

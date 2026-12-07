@@ -65,7 +65,7 @@ export function AlbumSongListView({
   albumTitle: string;
   tracks: Child[];
   albums: AlbumID3[];
-  api: SubsonicAPI | null;
+  api: SubsonicAPI;
   initialReady: boolean;
   resolveCachedArtwork: (
     coverArtId: string,

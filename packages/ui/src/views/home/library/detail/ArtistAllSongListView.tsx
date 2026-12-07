@@ -51,7 +51,7 @@ export function ArtistAllSongListView({
   scrollRestorationKey: string;
   tracks: Child[];
   albums: AlbumID3[];
-  api: SubsonicAPI | null;
+  api: SubsonicAPI;
   initialReady: boolean;
   resolveCachedArtwork: (
     coverArtId: string,

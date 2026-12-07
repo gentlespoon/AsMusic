@@ -573,9 +573,15 @@ export class PlayerManager {
     };
   }
 
-  /** Queue structure last written in full; position-only ticks skip rewriting it. */
   /** Set when `this.queue` is mutated without replacing the array. */
   private queueMutatedInPlace = false;
+  /** Queue structure last written in full; position-only ticks skip rewriting it. */
+  private lastFullPersist: {
+    queue: PlayerQueueItem[];
+    currentIndex: number | null;
+    loopQueue: boolean;
+    loopOne: boolean;
+  } | null = null;
   /** Queue array last exposed in the snapshot, and whether it needs a fresh copy. */
   private queueView: PlayerQueueItem[] | null = null;
   private queueViewSource: PlayerQueueItem[] | null = null;
@@ -586,12 +592,6 @@ export class PlayerManager {
     this.queueViewStale = true;
   }
 
-  private lastFullPersist: {
-    queue: PlayerQueueItem[];
-    currentIndex: number | null;
-    loopQueue: boolean;
-    loopOne: boolean;
-  } | null = null;
 
   private async persistQueueStateNow(): Promise<void> {
     if (this.queue.length === 0 || this.currentIndex === null) {

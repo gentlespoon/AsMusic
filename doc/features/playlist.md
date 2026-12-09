@@ -129,7 +129,7 @@ Not refreshed inside `refreshLibraryCache` (songs only). After a library song sy
 
 Mutations in context (`createPlaylist`, `deletePlaylist`, `addTrackToPlaylist`, `updatePlaylistMembership`) call Subsonic then `refreshPlaylistCacheForServer` again.
 
-Detail open always tries live `getPlaylist` via `loadPlaylistTracks` and updates the entry-id cache. On failure, falls back to cached entry ids ∩ merged song cache for that server (`fromCache: true`). Offline/cache-fallback membership load is **read-only** in the editor (save needs network).
+Detail open shows cached entries first (`loadPlaylistTracksFromCache`), then tries live `getPlaylist` via `loadPlaylistTracks` (request timeout 12s, see `createTimeoutFetch`) and updates the entry-id cache. A failed or stalled refresh keeps the cached list. On failure, falls back to cached entry ids ∩ merged song cache for that server (`fromCache: true`). Offline/cache-fallback membership load is **read-only** in the editor (save needs network).
 
 Server playlist rows survive per-library `deleteScope` (they are keyed only by `serverKey`).
 
@@ -247,6 +247,7 @@ No drag-reorder UI despite `reorderPlaylistEntries` in core.
 ### Player — add to playlist
 
 - Full-screen toolbar: `PlaylistAddOutlined` (distinct from queue `PlaylistAdd`)
+- `shared/useAddTrackToPlaylist.ts` holds the shared logic (used by the player and by the song row overflow menu via `SongItem` → `useSongItemAddToPlaylist`, shown whenever the row has an `offlineScope`).
 - `usePlayerFullScreenTrackActions`: lists **all local** playlists + **server** playlists where `serverId ===` current track’s server
 - Dialogs: `AddToPlaylistDialog` / `PlayerFullScreenAddToPlaylistDialog`
 - Local add snapshots metadata via `localPlaylistTrackRefFromChild`
@@ -324,7 +325,7 @@ Local: `playerQueueItemFromLocalEntry` never drops unavailable tracks from the e
 | List UI | `packages/ui/src/views/home/library/playlists/*` |
 | Detail / editor | `detail/PlaylistSongListView.tsx`, `LocalPlaylistSongListView.tsx`, `PlaylistEditorView.tsx`, `LocalPlaylistEditorView.tsx` |
 | Playback enqueue | `browser/useLibraryBrowserPlayback.ts` |
-| Player add | `player/fullScreen/usePlayerFullScreenTrackActions.ts`, `shared/AddToPlaylistDialog.tsx` |
+| Player add | `player/fullScreen/usePlayerFullScreenTrackActions.ts`, `shared/useAddTrackToPlaylist.ts`, `shared/songItem/useSongItemAddToPlaylist.ts`, `shared/AddToPlaylistDialog.tsx` |
 | Offline | `OfflineDownloadContext.tsx`, `OfflineBulkJobQueue.ts` |
 | Library sync trigger | `useRefreshLibraryRow.ts` |
 | Product notes | `NOTE.md` |

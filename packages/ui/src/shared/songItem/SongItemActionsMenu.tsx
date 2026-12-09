@@ -8,8 +8,10 @@ export function SongItemActionsMenu({
   onAppendToQueue,
   onViewArtist,
   onViewAlbum,
+  onAddToPlaylist,
   onDownload,
   onRemoveDownload,
+  onRemoveFromQueue,
   isStarred,
   onToggleStar,
   t,
@@ -20,8 +22,10 @@ export function SongItemActionsMenu({
   onAppendToQueue?: () => void;
   onViewArtist?: () => void;
   onViewAlbum?: () => void;
+  onAddToPlaylist?: () => void;
   onDownload?: () => void;
   onRemoveDownload?: () => void;
+  onRemoveFromQueue?: () => void;
   isStarred?: boolean;
   onToggleStar?: () => void | Promise<void>;
   t: ReturnType<typeof useT>;
@@ -31,8 +35,10 @@ export function SongItemActionsMenu({
     !onAppendToQueue &&
     !onViewArtist &&
     !onViewAlbum &&
+    !onAddToPlaylist &&
     !onDownload &&
     !onRemoveDownload &&
+    !onRemoveFromQueue &&
     !onToggleStar
   ) {
     return null;
@@ -80,6 +86,16 @@ export function SongItemActionsMenu({
           {t("library.action.viewAlbum")}
         </MenuItem>
       ) : null}
+      {onRemoveFromQueue ? (
+        <MenuItem
+          onClick={() => {
+            onRemoveFromQueue();
+            onClose();
+          }}
+        >
+          {t("player.action.removeFromQueue")}
+        </MenuItem>
+      ) : null}
       {onToggleStar ? (
         <MenuItem
           onClick={() => {
@@ -88,6 +104,16 @@ export function SongItemActionsMenu({
           }}
         >
           {isStarred ? t("player.favorite.remove") : t("player.favorite.add")}
+        </MenuItem>
+      ) : null}
+      {onAddToPlaylist ? (
+        <MenuItem
+          onClick={() => {
+            onAddToPlaylist();
+            onClose();
+          }}
+        >
+          {t("player.action.addToPlaylist")}
         </MenuItem>
       ) : null}
       {onDownload ? (

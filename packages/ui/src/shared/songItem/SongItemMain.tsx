@@ -7,6 +7,7 @@ export function SongItemMain({
   secondary,
   noWrapSecondary,
   api,
+  sources,
   coverArtId,
   fallbackCoverArtId,
   resolveCachedArtwork,
@@ -19,6 +20,7 @@ export function SongItemMain({
     <>
       <SongItemCover
         api={api}
+        sources={sources}
         coverArtId={coverArtId}
         fallbackCoverArtId={fallbackCoverArtId}
         resolveCachedArtwork={resolveCachedArtwork}

@@ -8,6 +8,7 @@
 /// <reference types="vite/client" />
 
 import { SubsonicAPI } from 'subsonic-api';
+import { createTimeoutFetch } from './timeoutFetch';
 
 export function getApiBase(): string {
   return import.meta.env.VITE_NAVIDROME_URL ?? '';
@@ -26,13 +27,14 @@ export type NavidromeAuth =
 export function createNavidromeApi(
   baseUrl: string = getApiBase(),
   auth: NavidromeAuth,
-  options?: { reuseSalt?: boolean }
+  options?: { reuseSalt?: boolean; timeoutMs?: number }
 ): SubsonicAPI {
   const url = baseUrl.replace(/\/$/, '');
   return new SubsonicAPI({
     url,
     auth,
     reuseSalt: options?.reuseSalt ?? true,
+    fetch: createTimeoutFetch(options?.timeoutMs),
   });
 }
 

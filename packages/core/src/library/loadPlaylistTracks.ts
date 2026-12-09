@@ -18,7 +18,8 @@ function tracksFromCachedEntryIds(trackIds: string[], cachedSongs: Child[]): Chi
 
 /**
  * Load playlist tracks from the server (always attempted), persisting entry order to cache.
- * Falls back to cached entry ids joined against the server song cache if the request fails.
+ * Falls back to cached entry ids joined against the server song cache if the request fails
+ * (the client has a request timeout, so a stalled connection fails instead of hanging).
  */
 export async function loadPlaylistTracks(args: {
   api: SubsonicAPI;
@@ -46,11 +47,22 @@ export async function loadPlaylistTracks(args: {
     // Fall through to cached entry ids.
   }
 
-  const trackIds = await storage.readPlaylistEntryTrackIds(scope, playlistId);
-  if (trackIds.length === 0) {
-    throw new Error('Could not load playlist from server');
-  }
+  const cached = await loadPlaylistTracksFromCache({ storage, serverKey, playlistId, playlistTitle, cachedSongs });
+  if (!cached) throw new Error('Could not load playlist from server');
+  return cached;
+}
 
+/** Cache-only load (no network). Returns null when no entry ids are cached for this playlist. */
+export async function loadPlaylistTracksFromCache(args: {
+  storage: LibraryCacheStorage;
+  serverKey: string;
+  playlistId: string;
+  playlistTitle: string;
+  cachedSongs: Child[];
+}): Promise<LoadPlaylistTracksResult | null> {
+  const { storage, serverKey, playlistId, playlistTitle, cachedSongs } = args;
+  const trackIds = await storage.readPlaylistEntryTrackIds({ serverKey }, playlistId);
+  if (trackIds.length === 0) return null;
   return {
     title: playlistTitle,
     tracks: tracksFromCachedEntryIds(trackIds, cachedSongs),

@@ -1,4 +1,6 @@
 import { useCallback, useState } from "react";
+import Container from "@mui/material/Container";
+import { libraryFlexFillSx } from "@ui/shared/LibraryVirtuosoFill";
 import { useNavigate } from "react-router-dom";
 import {
   usePlayerActions,
@@ -7,8 +9,6 @@ import {
 import { PlayingQueueViewAppBar } from "./PlayingQueueViewAppBar";
 import { PlayingQueueViewClearDialog } from "./PlayingQueueViewClearDialog";
 import { PlayingQueueViewList } from "./PlayingQueueViewList";
-import { PlayingQueueViewRowMenu } from "./PlayingQueueViewRowMenu";
-import type { PlayingQueueViewRowMenuAnchor } from "./PlayingQueueViewRowMenu";
 import { PlayingQueueViewShell } from "./PlayingQueueViewShell";
 import { PLAYING_QUEUE_PATH } from "./playingQueuePath";
 
@@ -46,8 +46,6 @@ export function PlayingQueueView({
   } = usePlayerActions();
 
   const [clearOpen, setClearOpen] = useState(false);
-  const [menuAnchor, setMenuAnchor] =
-    useState<PlayingQueueViewRowMenuAnchor | null>(null);
 
   const handleBack = useCallback(() => {
     if (onBack) {
@@ -57,6 +55,14 @@ export function PlayingQueueView({
     navigate(-1);
   }, [navigate, onBack]);
 
+  const handlePlayIndex = useCallback(
+    (index: number) => void playQueueIndex(index),
+    [playQueueIndex],
+  );
+  const handleRemoveIndex = useCallback(
+    (index: number) => void removeQueueIndex(index),
+    [removeQueueIndex],
+  );
   const toolbar = {
     queueLength: state.queue.length,
     loopQueue: state.loopQueue,
@@ -72,18 +78,26 @@ export function PlayingQueueView({
       {embedded ? null : (
         <PlayingQueueViewAppBar onBack={handleBack} toolbar={toolbar} />
       )}
-      <PlayingQueueViewList
-        state={state}
-        onPlayIndex={(index) => void playQueueIndex(index)}
-        onOpenRowMenu={(el, index) => setMenuAnchor({ el, index })}
-      />
-      <PlayingQueueViewRowMenu
-        anchor={menuAnchor}
-        onClose={() => setMenuAnchor(null)}
-        onPlayNext={moveQueueIndexToPlayNext}
-        onAddToQueue={duplicateQueueIndexToEnd}
-        onRemove={(index) => void removeQueueIndex(index)}
-      />
+      <Container
+        component="main"
+        maxWidth={embedded ? false : "md"}
+        disableGutters={embedded}
+        sx={{
+          ...libraryFlexFillSx,
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          px: embedded ? 0 : { xs: 2, sm: 3 },
+        }}
+      >
+        <PlayingQueueViewList
+          state={state}
+          onPlayIndex={handlePlayIndex}
+          onPlayNextIndex={moveQueueIndexToPlayNext}
+          onDuplicateIndex={duplicateQueueIndexToEnd}
+          onRemoveIndex={handleRemoveIndex}
+        />
+      </Container>
       <PlayingQueueViewClearDialog
         open={clearOpen}
         onClose={() => setClearOpen(false)}

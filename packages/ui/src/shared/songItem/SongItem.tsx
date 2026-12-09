@@ -1,11 +1,13 @@
 import { useState, type MouseEvent } from "react";
 import { useT } from "@asmusic/i18n";
 import { SongItemActions } from "./SongItemActions";
+import { SongItemAddToPlaylist } from "./SongItemAddToPlaylist";
 import { SongItemActionsMenu } from "./SongItemActionsMenu";
 import { SongItemDownloadedIndicator } from "./SongItemDownloadedIndicator";
 import { SongItemMain } from "./SongItemMain";
 import { SongItemRow } from "./SongItemRow";
 import { songItemSecondaryLine } from "./songItemSecondaryLine";
+import { useSongItemAddToPlaylist } from "./useSongItemAddToPlaylist";
 import { useSongItemOfflineActions } from "./useSongItemOfflineActions";
 import type { SongItemProps } from "./types";
 
@@ -16,6 +18,10 @@ export function SongItem({
   coverArtId,
   fallbackCoverArtId,
   api,
+  sources,
+  selected,
+  rootProps,
+  onRemoveFromQueue,
   resolveCachedArtwork,
   resolveArtworkLocalFile,
   persistCachedArtwork,
@@ -48,6 +54,10 @@ export function SongItem({
         }
       : null,
   );
+  const addToPlaylist = useSongItemAddToPlaylist(track, offlineScope);
+  const menuOnAddToPlaylist = addToPlaylist.canAdd
+    ? addToPlaylist.openDialog
+    : undefined;
   const menuOnDownload = offlineActions.onDownload;
   const menuOnRemoveDownload =
     onRemoveDownloadOverride ?? offlineActions.onRemoveDownload;
@@ -56,8 +66,10 @@ export function SongItem({
   const showOverflowMenu = Boolean(
     onPlayNext ||
       onAppendToQueue ||
+      onRemoveFromQueue ||
       onViewArtist ||
       onViewAlbum ||
+      menuOnAddToPlaylist ||
       menuOnDownload ||
       menuOnRemoveDownload ||
       showStarInMenu,
@@ -83,6 +95,7 @@ export function SongItem({
       secondary={secondary}
       noWrapSecondary={noWrapSecondary}
       api={api}
+      sources={sources}
       coverArtId={coverArtId}
       fallbackCoverArtId={fallbackCoverArtId}
       resolveCachedArtwork={resolveCachedArtwork}
@@ -114,6 +127,8 @@ export function SongItem({
         onClick={onClick}
         hasTrailing={hasTrailing}
         unavailable={unavailable}
+        selected={selected}
+        rootProps={rootProps}
       />
       {showOverflowMenu ? (
         <SongItemActionsMenu
@@ -121,8 +136,10 @@ export function SongItem({
           onClose={() => setMenuAnchor(null)}
           onPlayNext={onPlayNext}
           onAppendToQueue={onAppendToQueue}
+          onRemoveFromQueue={onRemoveFromQueue}
           onViewArtist={onViewArtist}
           onViewAlbum={onViewAlbum}
+          onAddToPlaylist={menuOnAddToPlaylist}
           onDownload={menuOnDownload}
           onRemoveDownload={menuOnRemoveDownload}
           isStarred={showStarInMenu ? isStarred : undefined}
@@ -130,6 +147,7 @@ export function SongItem({
           t={t}
         />
       ) : null}
+      {menuOnAddToPlaylist ? <SongItemAddToPlaylist state={addToPlaylist} /> : null}
     </>
   );
 }

@@ -1,8 +1,10 @@
 export {
   LibraryBrowseCacheProvider,
   useLibraryBrowseCache,
+  useLibraryBrowseActions,
 } from './LibraryBrowseCacheContext';
-export type { LibraryBrowseSlice, LibraryBrowseScopeRow } from './LibraryBrowseCacheContext';
+export { usePlayStatsVersion } from './libraryPlayStatsStore';
+export type { LibraryBrowseSlice, LibraryBrowseScopeRow, LibraryBrowseActions } from './LibraryBrowseCacheContext';
 export { ServerAndLibraryProvider, useServerAndLibrary } from './ServerAndLibraryContext';
 export type { SavedServer, ActiveLibraryRef } from './ServerAndLibraryContext';
 export { useActiveLibraryScopes } from './useActiveLibraryScopes';

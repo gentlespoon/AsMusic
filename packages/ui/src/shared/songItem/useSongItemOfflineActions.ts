@@ -36,24 +36,30 @@ export function useSongItemOfflineActions(
 
   const offlineEnabled = host.offlineMedia.backend !== "noop";
 
+  // `opts` is usually a fresh object per render; depend on its primitives only.
+  const serverId = opts?.serverId;
+  const libraryId = opts?.libraryId;
+  const trackId = opts?.trackId;
+  const trackTitle = opts?.trackTitle;
+  const hasOpts = opts != null;
   const scope = useMemo((): LibraryCacheScope | null => {
-    if (!opts) return null;
-    const server = servers.find((s) => s.id === opts.serverId);
+    if (!serverId || libraryId == null) return null;
+    const server = servers.find((s) => s.id === serverId);
     if (!server) return null;
-    return libraryCacheScope(server.serverUrl, server.username, opts.libraryId);
-  }, [opts, servers]);
+    return libraryCacheScope(server.serverUrl, server.username, libraryId);
+  }, [serverId, libraryId, servers]);
 
   const cacheKey =
-    scope && opts
+    scope && trackId != null
       ? offlineMediaKeyId({
           scope,
-          trackId: opts.trackId,
+          trackId,
           variant: streamVariant,
         })
       : null;
 
   useEffect(() => {
-    if (!scope || !opts || !offlineEnabled) {
+    if (!scope || trackId == null || !offlineEnabled) {
       setIsReady(false);
       setIsWriting(false);
       return;
@@ -64,7 +70,7 @@ export function useSongItemOfflineActions(
     const check = async () => {
       const st = await host.offlineMedia.getStatus({
         scope,
-        trackId: opts.trackId,
+        trackId,
         variant: streamVariant,
       });
       if (cancelled) return;
@@ -90,32 +96,32 @@ export function useSongItemOfflineActions(
     cacheKey,
     host.offlineMedia,
     offlineEnabled,
-    opts,
+    trackId,
     scope,
     streamVariant,
     serverTranscodeEnabled,
   ]);
 
   const onDownload = useCallback(() => {
-    if (!opts) return;
+    if (!serverId || libraryId == null || trackId == null) return;
     enqueueTrackDownload({
-      serverId: opts.serverId,
-      libraryId: opts.libraryId,
-      trackTitle: opts.trackTitle?.trim() || opts.trackId,
-      trackId: opts.trackId,
+      serverId,
+      libraryId,
+      trackTitle: trackTitle?.trim() || trackId,
+      trackId,
     });
-  }, [enqueueTrackDownload, opts]);
+  }, [enqueueTrackDownload, serverId, libraryId, trackId, trackTitle]);
 
   const onRemoveDownload = useCallback(() => {
-    if (!scope || !opts) return;
+    if (!scope || trackId == null) return;
     void host.offlineMedia.delete({
       scope,
-      trackId: opts.trackId,
+      trackId,
       variant: offlineMediaVariantForCurrentStream(),
     });
-  }, [host.offlineMedia, opts, scope]);
+  }, [host.offlineMedia, trackId, scope]);
 
-  if (!opts || !scope || !offlineEnabled) {
+  if (!hasOpts || !scope || trackId == null || !offlineEnabled) {
     return {
       isDownloaded: false,
       showDownloadIndicator: false,
@@ -123,7 +129,7 @@ export function useSongItemOfflineActions(
   }
 
   const canDownload =
-    !isReady && !isWriting && Boolean(getStreamUrl(opts.serverId, opts.trackId));
+    !isReady && !isWriting && Boolean(getStreamUrl(serverId!, trackId));
 
   return {
     onDownload: canDownload ? onDownload : undefined,

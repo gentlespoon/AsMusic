@@ -1,4 +1,5 @@
 ---
+inclusion: auto
 name: organize-plan-files
 description: >-
   Sort loose Cursor plan files under `.cursor/plans` into feature

@@ -53,6 +53,8 @@ import { useT } from '@asmusic/i18n';
 import { useHost } from '@ui/host/HostContext';
 import { useServerAndLibrary } from './ServerAndLibraryContext';
 import { clearCoverArtObjectUrlCache } from '@ui/shared/coverArtObjectUrlCache';
+import { LibraryPlayStatsStore, playStatsKey } from './libraryPlayStatsStore';
+import { useStableActions } from './useStableActions';
 import type { AlbumCatalogRow } from '@ui/views/home/library/catalog/AlbumListView';
 import type { ArtistCatalogRow } from '@ui/views/home/library/catalog/ArtistListView';
 import type { SongListEntry } from '@ui/views/home/library/catalog/SongListView';
@@ -101,6 +103,7 @@ export type LibraryBrowseScopeRow = {
 };
 
 type LibraryBrowseCacheContextValue = {
+  playStats: LibraryPlayStatsStore;
   scopesToLoad: LibraryBrowseScopeRow[];
   scopesKey: string;
   slices: LibraryBrowseSlice[];
@@ -185,7 +188,36 @@ type LibraryBrowseCacheContextValue = {
   }) => Promise<void>;
 };
 
+/** Fields that are stable for the provider's lifetime (see {@link useLibraryBrowseActions}). */
+const ACTION_KEYS = [
+  'reloadLocalPlaylists',
+  'readLocalPlaylistEntries',
+  'reloadCachedSongsFromDisk',
+  'clearAllArtworkCache',
+  'notifyArtworkCached',
+  'ensureLibraryNames',
+  'setTrackStarred',
+  'recordTrackPlayed',
+  'refreshTrackPlayCount',
+  'flushPendingLibraryMutations',
+  'refreshPlaylistCacheForServer',
+  'createPlaylist',
+  'deletePlaylist',
+  'addTrackToPlaylist',
+  'updatePlaylistMembership',
+  'createLocalPlaylist',
+  'deleteLocalPlaylist',
+  'addTrackToLocalPlaylist',
+  'updateLocalPlaylistMembership',
+] as const;
+
+export type LibraryBrowseActions = Pick<LibraryBrowseCacheContextValue, (typeof ACTION_KEYS)[number]> & {
+  /** Play counts newer than `slices`; read with `usePlayStatsVersion` + `applyTo`/`get`. */
+  playStats: LibraryPlayStatsStore;
+};
+
 const LibraryBrowseCacheContext = createContext<LibraryBrowseCacheContextValue | null>(null);
+const LibraryBrowseActionsContext = createContext<LibraryBrowseActions | null>(null);
 
 export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }) {
   const t = useT();
@@ -252,6 +284,9 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
   >({});
   const slicesRef = useRef(slices);
   slicesRef.current = slices;
+  const playStatsRef = useRef<LibraryPlayStatsStore | null>(null);
+  if (!playStatsRef.current) playStatsRef.current = new LibraryPlayStatsStore();
+  const playStats = playStatsRef.current;
   const [cacheReadError, setCacheReadError] = useState<string | null>(null);
   const [initialReady, setInitialReady] = useState(false);
   const [artworkVersionById, setArtworkVersionById] = useState<Record<string, number>>({});
@@ -624,7 +659,7 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
       if (songIdx < 0) {
         throw new Error('Track not in local library cache');
       }
-      const song = prevSlices[sliceIdx]!.songs[songIdx]!;
+      const song = playStats.applyTo(prevSlices[sliceIdx]!.songs[songIdx]!, serverId, libraryId);
       const nextSong: Child = {
         ...song,
         starred: starred ? new Date().toISOString() : undefined,
@@ -642,7 +677,7 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
         return next;
       });
     },
-    [host.libraryCache]
+    [host.libraryCache, playStats]
   );
 
   const flushPendingStarMutations = useCallback(async () => {
@@ -767,7 +802,7 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
       if (sliceIdx < 0) return;
       const songIdx = prevSlices[sliceIdx]!.songs.findIndex((s) => String(s.id) === tid);
       if (songIdx < 0) return;
-      const song = prevSlices[sliceIdx]!.songs[songIdx]!;
+      const song = playStats.applyTo(prevSlices[sliceIdx]!.songs[songIdx]!, serverId, libraryId);
       const serverPlayedMs = song.played ? Date.parse(String(song.played)) : NaN;
       const keepServerPlayed =
         Number.isFinite(serverPlayedMs) && (serverPlayedMs as number) >= playedAt;
@@ -777,19 +812,13 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
         played: keepServerPlayed ? song.played : new Date(playedAt).toISOString(),
       };
       await host.libraryCache.patchSong(sl.scope, nextSong);
-      setSlices((prev) => {
-        const i = prev.findIndex((s) => s.serverId === serverId && s.libraryId === libraryId);
-        if (i < 0) return prev;
-        const j = prev[i]!.songs.findIndex((s) => String(s.id) === tid);
-        if (j < 0) return prev;
-        const nextSongs = [...prev[i]!.songs];
-        nextSongs[j] = nextSong;
-        const next = [...prev];
-        next[i] = { ...prev[i]!, songs: nextSongs };
-        return next;
+      // Overlay only: rebuilding `slices` here re-derives every catalog list per listen.
+      playStats.set(playStatsKey(serverId, libraryId, tid), {
+        playCount: nextSong.playCount ?? 0,
+        played: nextSong.played ? String(nextSong.played) : undefined,
       });
     },
-    [host.libraryCache]
+    [host.libraryCache, playStats]
   );
 
   const flushPendingPlayScrobbles = useCallback(async () => {
@@ -999,9 +1028,10 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
     }
     const nextSlices = await mergePendingLibraryMutationsIntoSlices(loaded);
     slicesRef.current = nextSlices;
+    playStats.clear();
     setSlices(nextSlices);
     await loadServerPlaylistsFromDisk();
-  }, [host.libraryCache, loadServerPlaylistsFromDisk, mergePendingLibraryMutationsIntoSlices]);
+  }, [host.libraryCache, loadServerPlaylistsFromDisk, mergePendingLibraryMutationsIntoSlices, playStats]);
 
   useEffect(() => {
     if (isRestoring) return;
@@ -1061,6 +1091,7 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
       }
 
       if (cancelled) return;
+      playStatsRef.current?.clear();
       setSlices(nextSlices);
       setServerPlaylistsByServerKey(playlistMap);
       setCacheReadError(songReadError);
@@ -1260,6 +1291,7 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
         if (now - last < PLAY_COUNT_REFRESH_DEBOUNCE_MS) return;
       }
       playCountRefreshAtRef.current.set(trackKey, now);
+      const trackKeyForStats = playStatsKey(args.serverId, args.libraryId, tid);
 
       try {
         const api = await getApiForServer(args.serverId);
@@ -1305,31 +1337,26 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
         if (sliceIdx < 0) return;
         const songIdx = prevSlices[sliceIdx]!.songs.findIndex((s) => String(s.id) === tid);
         if (songIdx < 0) return;
-        const song = prevSlices[sliceIdx]!.songs[songIdx]!;
+        const song = playStats.applyTo(
+          prevSlices[sliceIdx]!.songs[songIdx]!,
+          args.serverId,
+          args.libraryId,
+        );
         const nextSong: Child = {
           ...song,
           playCount: mergedCount,
           played: nextPlayed ?? song.played,
         };
         await host.libraryCache.patchSong(sl.scope, nextSong);
-        setSlices((prev) => {
-          const i = prev.findIndex(
-            (s) => s.serverId === args.serverId && s.libraryId === args.libraryId,
-          );
-          if (i < 0) return prev;
-          const j = prev[i]!.songs.findIndex((s) => String(s.id) === tid);
-          if (j < 0) return prev;
-          const nextSongs = [...prev[i]!.songs];
-          nextSongs[j] = nextSong;
-          const next = [...prev];
-          next[i] = { ...prev[i]!, songs: nextSongs };
-          return next;
+        playStats.set(trackKeyForStats, {
+          playCount: mergedCount,
+          played: nextSong.played ? String(nextSong.played) : undefined,
         });
       } catch {
         /* best-effort; keep cached count */
       }
     },
-    [getApiForServer, host.libraryCache],
+    [getApiForServer, host.libraryCache, playStats],
   );
 
   refreshTrackPlayCountRef.current = refreshTrackPlayCount;
@@ -1339,8 +1366,36 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
     await flushPendingPlayScrobbles();
   }, [flushPendingStarMutations, flushPendingPlayScrobbles]);
 
+  const actions = useStableActions({
+    reloadLocalPlaylists,
+    readLocalPlaylistEntries,
+    reloadCachedSongsFromDisk,
+    clearAllArtworkCache,
+    notifyArtworkCached,
+    ensureLibraryNames,
+    setTrackStarred,
+    recordTrackPlayed,
+    refreshTrackPlayCount,
+    flushPendingLibraryMutations,
+    refreshPlaylistCacheForServer: refreshPlaylistCacheForServerFn,
+    createPlaylist,
+    deletePlaylist,
+    addTrackToPlaylist,
+    updatePlaylistMembership,
+    createLocalPlaylist: createLocalPlaylistFn,
+    deleteLocalPlaylist: deleteLocalPlaylistFn,
+    addTrackToLocalPlaylist: addTrackToLocalPlaylistFn,
+    updateLocalPlaylistMembership: updateLocalPlaylistMembershipFn,
+  });
+
+  const actionsValue = useMemo<LibraryBrowseActions>(
+    () => ({ ...actions, playStats }),
+    [actions, playStats],
+  );
+
   const value = useMemo<LibraryBrowseCacheContextValue>(
     () => ({
+      ...actionsValue,
       scopesToLoad,
       scopesKey,
       slices,
@@ -1358,36 +1413,18 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
       localPlaylistSummaries,
       canCreateServerPlaylist,
       canCreateLocalPlaylist,
-      reloadLocalPlaylists,
-      readLocalPlaylistEntries,
       initialReady,
       cacheReadError,
-      reloadCachedSongsFromDisk,
-      clearAllArtworkCache,
       apiByServerId,
       apiForServer,
       artworkVersionById,
       artworkVersionKey,
       getArtworkCacheBump,
-      notifyArtworkCached,
       libraryDisplayName,
       serverDisplayName,
-      ensureLibraryNames,
-      setTrackStarred,
-      recordTrackPlayed,
-      refreshTrackPlayCount,
-      flushPendingLibraryMutations,
-      refreshPlaylistCacheForServer: refreshPlaylistCacheForServerFn,
-      createPlaylist,
-      deletePlaylist,
-      addTrackToPlaylist,
-      updatePlaylistMembership,
-      createLocalPlaylist: createLocalPlaylistFn,
-      deleteLocalPlaylist: deleteLocalPlaylistFn,
-      addTrackToLocalPlaylist: addTrackToLocalPlaylistFn,
-      updateLocalPlaylistMembership: updateLocalPlaylistMembershipFn,
     }),
     [
+      actionsValue,
       scopesToLoad,
       scopesKey,
       slices,
@@ -1405,44 +1442,42 @@ export function LibraryBrowseCacheProvider({ children }: { children: ReactNode }
       localPlaylistSummaries,
       canCreateServerPlaylist,
       canCreateLocalPlaylist,
-      reloadLocalPlaylists,
-      readLocalPlaylistEntries,
       initialReady,
       cacheReadError,
-      reloadCachedSongsFromDisk,
-      clearAllArtworkCache,
       apiByServerId,
       apiForServer,
       artworkVersionById,
       artworkVersionKey,
       getArtworkCacheBump,
-      notifyArtworkCached,
       libraryDisplayName,
       serverDisplayName,
-      ensureLibraryNames,
-      setTrackStarred,
-      recordTrackPlayed,
-      refreshTrackPlayCount,
-      flushPendingLibraryMutations,
-      refreshPlaylistCacheForServerFn,
-      createPlaylist,
-      deletePlaylist,
-      addTrackToPlaylist,
-      updatePlaylistMembership,
-      createLocalPlaylistFn,
-      deleteLocalPlaylistFn,
-      addTrackToLocalPlaylistFn,
-      updateLocalPlaylistMembershipFn,
     ]
   );
 
-  return <LibraryBrowseCacheContext.Provider value={value}>{children}</LibraryBrowseCacheContext.Provider>;
+  return (
+    <LibraryBrowseActionsContext.Provider value={actionsValue}>
+      <LibraryBrowseCacheContext.Provider value={value}>{children}</LibraryBrowseCacheContext.Provider>
+    </LibraryBrowseActionsContext.Provider>
+  );
 }
 
 export function useLibraryBrowseCache(): LibraryBrowseCacheContextValue {
   const ctx = useContext(LibraryBrowseCacheContext);
   if (!ctx) {
     throw new Error('useLibraryBrowseCache must be used within LibraryBrowseCacheProvider');
+  }
+  return ctx;
+}
+
+/**
+ * Library mutations and loaders whose identities never change. Prefer this over
+ * {@link useLibraryBrowseCache} when a component does not render catalog data, so it
+ * does not re-render when slices, playlists, or names change.
+ */
+export function useLibraryBrowseActions(): LibraryBrowseActions {
+  const ctx = useContext(LibraryBrowseActionsContext);
+  if (!ctx) {
+    throw new Error('useLibraryBrowseActions must be used within LibraryBrowseCacheProvider');
   }
   return ctx;
 }

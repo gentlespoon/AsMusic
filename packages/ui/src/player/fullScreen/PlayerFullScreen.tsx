@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "@asmusic/i18n";
-import { useLibraryBrowseCache } from "@ui/contexts/LibraryBrowseCacheContext";
+import {
+  useLibraryBrowseActions,
+  useLibraryBrowseCache,
+} from "@ui/contexts/LibraryBrowseCacheContext";
+import { playStatsKey, usePlayStatsVersion } from "@ui/contexts/libraryPlayStatsStore";
 import {
   usePlayerActions,
   usePlayerShell,
@@ -21,7 +25,9 @@ export function PlayerFullScreen() {
   const state = usePlayerTransportState();
   const { fullPlayerOpen } = usePlayerShell();
   const { closeFullPlayer } = usePlayerActions();
-  const { slices, refreshTrackPlayCount } = useLibraryBrowseCache();
+  const { slices } = useLibraryBrowseCache();
+  const { refreshTrackPlayCount, playStats } = useLibraryBrowseActions();
+  const playStatsVersion = usePlayStatsVersion(playStats);
   const serverTranscodeEnabled = useServerTranscodeEnabled();
   const item = state.currentItem;
 
@@ -30,13 +36,19 @@ export function PlayerFullScreen() {
 
   const playCount = useMemo(() => {
     if (!item) return null;
+    const override = playStats.get(
+      playStatsKey(item.serverId, item.libraryId, item.trackId),
+    );
+    if (override) return override.playCount;
     const slice = slices.find(
       (s) => s.serverId === item.serverId && s.libraryId === item.libraryId,
     );
     const song = slice?.songs.find((s) => String(s.id) === item.trackId);
     if (!song) return null;
     return song.playCount ?? 0;
-  }, [item, slices]);
+    // playStatsVersion: re-read the overlay when any play count changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item, slices, playStats, playStatsVersion]);
 
   const metaRows = buildPlayerFullScreenTrackMeta(
     item,

@@ -9,7 +9,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useHost } from '@ui/host/HostContext';
+import { PLAYING_QUEUE_PATH } from '@ui/views/queue/playingQueuePath';
 import { PlayerManager, type PlayerSleepTimerSnapshot, type SavedServerRef } from '@ui/player/core/PlayerManager';
 import type { PlayerQueueItem, PlayerServerTranscodePromptEvent, PlayerToastEvent, PlayerViewState } from '@ui/player/core/types';
 import { useServerAndLibrary } from './ServerAndLibraryContext';
@@ -205,9 +207,37 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     });
   }, [manager, refreshTrackPlayCount]);
 
-  const openFullPlayer = useCallback(() => setFullPlayerOpen(true), []);
+  // The queue page and the full-screen player are mutually exclusive.
+  const navigate = useNavigate();
+  const location = useLocation();
+  const onQueueRoute = location.pathname === PLAYING_QUEUE_PATH;
+  const onQueueRouteRef = useRef(onQueueRoute);
+  onQueueRouteRef.current = onQueueRoute;
+  const hasHistoryRef = useRef(false);
+  hasHistoryRef.current = location.key !== 'default';
+
+  useEffect(() => {
+    if (onQueueRoute) setFullPlayerOpen(false);
+  }, [onQueueRoute]);
+
+  const leaveQueueRoute = useCallback(() => {
+    if (!onQueueRouteRef.current) return;
+    if (hasHistoryRef.current) navigate(-1);
+    else navigate('/', { replace: true });
+  }, [navigate]);
+
+  const openFullPlayer = useCallback(() => {
+    leaveQueueRoute();
+    setFullPlayerOpen(true);
+  }, [leaveQueueRoute]);
   const closeFullPlayer = useCallback(() => setFullPlayerOpen(false), []);
-  const toggleFullPlayer = useCallback(() => setFullPlayerOpen((o) => !o), []);
+  const toggleFullPlayer = useCallback(() => {
+    if (onQueueRouteRef.current) {
+      openFullPlayer();
+      return;
+    }
+    setFullPlayerOpen((o) => !o);
+  }, [openFullPlayer]);
 
   useEffect(() => {
     if (isRestoring) return;

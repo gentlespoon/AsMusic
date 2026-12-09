@@ -113,7 +113,7 @@ Ephemeral (not in queue structure): `PlayerToastEvent` (auto-skip), `PlayerServe
 | `removeQueueIndex(index)` | Fix `currentIndex`; if removed current → load successor; if empty → teardown. |
 | `duplicateQueueIndexToEnd` | Clone with new `rowId`. |
 | `moveQueueIndexToPlayNext` | Move row to immediately after current. |
-| `reorderQueue(from, to)` | `arrayMoveOne`; re-resolve current by `rowId`. **No UI caller.** |
+| `reorderQueue(from, to)` | `arrayMoveOne`; re-resolve current by `rowId`. Called by long-press drag in `PlayingQueueViewList`. |
 | `clearQueueExceptCurrent` | Keep playing row only. |
 | `reshuffleQueuePreservingCurrent` | Fisher–Yates; keep current `rowId` at front of shuffle logic (current preserved). |
 | `toggleLoopQueue` / `toggleLoopOne` | Persisted with queue. |
@@ -153,7 +153,9 @@ Also on manager (adjacent): `patchCurrentQueueItemStarred`, sleep timer, now-pla
 | Cover belt gestures | Mini / full belt | Horizontal skip = queue prev/next; does **not** open queue |
 | Deep link | `/queue` only | No query params / share scheme |
 
-**Queue view actions:** tap row → play; ⋮ → play next / duplicate to end / remove; toolbar → shuffle, loop queue, loop one, clear-except-current (confirm).
+**Queue rows** render through the shared `SongItem` (same 40px cover, text and ⋮ menu as other song lists). `PlayingQueueViewRow` maps the `PlayerQueueItem` to a `Child` (`queueItemToChild`), supplies per-row cover sources via `usePlayerCoverArt` + `usePlayerMiniBarCoverApi`, and passes drag/selection through `SongItem`'s `rootProps` / `selected`. Menu: play next / add copy to end / remove from queue (`onRemoveFromQueue`). Row height is the fixed `PLAYING_QUEUE_ROW_HEIGHT` (53) that Virtuoso and the drag math rely on.
+
+**Queue view actions:** tap row → play; ⋮ → play next / duplicate to end / remove; long-press + drag → reorder; toolbar → shuffle, loop queue, loop one, clear-except-current (confirm).
 
 `PlayingQueueView` supports `embedded={true}` for parent-supplied chrome — **no in-repo caller** uses it (ex-sheet leftover).
 
@@ -195,7 +197,7 @@ The queue **list** is not exposed to the OS — only current-track transport and
 | Typed queue + `rowId` | Done |
 | Replace / append / play next / play index | Done |
 | Remove / duplicate / move-to-play-next | Done (UI menu) |
-| Drag reorder | **Gap** — `reorderQueue` exists, unused in UI |
+| Drag reorder | Done — long-press (350ms) a row, drag; edge auto-scroll (`usePlayingQueueDrag.ts`, `playingQueueDrag.ts`) |
 | Shuffle preserving current | Done |
 | Loop queue / loop one + persist | Done |
 | Clear except current | Done |

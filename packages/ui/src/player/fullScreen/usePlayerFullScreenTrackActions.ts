@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useT } from "@asmusic/i18n";
-import { libraryCacheScope, localPlaylistTrackRefFromChild } from "@asmusic/core";
 import { buildCoverArtSources, refetchCoverArtFromNetwork } from "@ui/shared/coverArt";
 import { useLibraryBrowseCache } from "@ui/contexts";
+import { useAddTrackToPlaylist } from "@ui/shared/useAddTrackToPlaylist";
 import type { PlaylistCatalogRow } from "@ui/contexts/LibraryBrowseCacheContext";
 import { usePlayerActions } from "@ui/contexts/PlayerContext";
 import { useServerAndLibrary } from "@ui/contexts/ServerAndLibraryContext";
@@ -42,9 +42,6 @@ export function usePlayerFullScreenTrackActions(
   const { patchCurrentQueueItemStarred, syncCurrentTrackNowPlayingArtwork } = usePlayerActions();
   const {
     setTrackStarred,
-    playlistCatalogRows,
-    addTrackToPlaylist,
-    addTrackToLocalPlaylist,
     notifyArtworkCached,
     artworkVersionKey,
     slices,
@@ -53,28 +50,39 @@ export function usePlayerFullScreenTrackActions(
 
   const [starError, setStarError] = useState<string | null>(null);
   const [addToPlaylistOpen, setAddToPlaylistOpen] = useState(false);
-  const [addToPlaylistError, setAddToPlaylistError] = useState<string | null>(null);
-  const [addToPlaylistBusy, setAddToPlaylistBusy] = useState(false);
   const [refreshCoverArtBusy, setRefreshCoverArtBusy] = useState(false);
   const [refreshCoverArtError, setRefreshCoverArtError] = useState<string | null>(null);
 
   const isStarred = Boolean(item?.starred);
 
-  const serverPlaylistsForTrack = item
-    ? playlistCatalogRows.filter(
-        (r) => r.kind === "server" && r.serverId === item.serverId,
-      )
-    : [];
-  const localPlaylists = playlistCatalogRows.filter((r) => r.kind === "local");
-  const playlistsForCurrentTrack = [...localPlaylists, ...serverPlaylistsForTrack];
-  const canAddToPlaylist =
-    playlistsForCurrentTrack.length > 0 && Boolean(item?.serverId && item.trackId);
+  const {
+    playlists: playlistsForCurrentTrack,
+    canAdd: canAddToPlaylist,
+    busy: addToPlaylistBusy,
+    error: addToPlaylistError,
+    clearError: clearAddToPlaylistError,
+    add: addToPlaylist,
+  } = useAddTrackToPlaylist(
+    item
+      ? {
+          serverId: item.serverId,
+          serverUrl: item.serverUrl,
+          username: item.username,
+          libraryId: item.libraryId,
+          trackId: item.trackId,
+          title: item.title,
+          artist: item.artist,
+          album: item.album,
+          coverArtId: item.coverArtId,
+        }
+      : null,
+  );
 
   const canRefreshCoverArt = Boolean(item?.coverArtId?.trim());
 
   useEffect(() => {
     setStarError(null);
-    setAddToPlaylistError(null);
+    clearAddToPlaylistError();
     setRefreshCoverArtError(null);
   }, [item?.rowId]);
 
@@ -149,40 +157,6 @@ export function usePlayerFullScreenTrackActions(
     })();
   };
 
-  const addToPlaylist = (row: PlaylistCatalogRow) => {
-    if (!item || !canAddToPlaylist) return;
-    setAddToPlaylistBusy(true);
-    setAddToPlaylistError(null);
-    const task =
-      row.kind === "local"
-        ? addTrackToLocalPlaylist({
-            playlistId: row.playlist.id,
-            ref: localPlaylistTrackRefFromChild(
-              libraryCacheScope(item.serverUrl, item.username, item.libraryId),
-              {
-                id: item.trackId,
-                isDir: false,
-                title: item.title,
-                artist: item.artist,
-                album: item.album,
-                coverArt: item.coverArtId,
-              },
-            ),
-          })
-        : addTrackToPlaylist({
-            serverId: item.serverId,
-            playlistId: row.playlist.id,
-            trackId: item.trackId,
-          });
-    void task
-      .catch((e: unknown) => {
-        setAddToPlaylistError(
-          e instanceof Error ? e.message : t("player.addToPlaylist.couldNotAdd"),
-        );
-      })
-      .finally(() => setAddToPlaylistBusy(false));
-  };
-
   return {
     isStarred,
     starError,
@@ -191,7 +165,7 @@ export function usePlayerFullScreenTrackActions(
     addToPlaylistOpen,
     setAddToPlaylistOpen,
     addToPlaylistError,
-    clearAddToPlaylistError: () => setAddToPlaylistError(null),
+    clearAddToPlaylistError,
     addToPlaylistBusy,
     canAddToPlaylist,
     playlistsForCurrentTrack,

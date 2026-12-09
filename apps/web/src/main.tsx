@@ -17,7 +17,9 @@ createRoot(rootEl).render(
     <HostProvider>
       <BrowserRouter
         basename={getAppRouterBasename()}
-        future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
+        // No v7_startTransition: navigations wrapped in a transition are starved by
+        // continuous playback updates and only commit once music is paused.
+        future={{ v7_relativeSplatPath: true }}
       >
         <App />
       </BrowserRouter>

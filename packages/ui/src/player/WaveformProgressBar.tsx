@@ -1,3 +1,4 @@
+import { memo, useRef } from "react";
 import Box from "@mui/material/Box";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { alpha, useTheme } from "@mui/material/styles";
@@ -35,13 +36,16 @@ const barsRowSx = {
   px: 0.25,
 } satisfies SxProps<Theme>;
 
-const playedOverlaySx = (clipRightPct: number): SxProps<Theme> => ({
+const playedOverlaySx: SxProps<Theme> = {
   ...barsRowSx,
   position: "absolute",
   inset: 0,
-  clipPath: `inset(0 ${clipRightPct}% 0 0)`,
   willChange: "clip-path",
-});
+};
+
+function applyPlayedClip(el: HTMLElement, fraction: number): void {
+  el.style.clipPath = `inset(0 ${(1 - fraction) * 100}% 0 0)`;
+}
 
 function barSx(color: string, heightPct: number): SxProps<Theme> {
   return {
@@ -52,7 +56,13 @@ function barSx(color: string, heightPct: number): SxProps<Theme> {
   };
 }
 
-function WaveformBars({ peaks, color }: { peaks: number[]; color: string }) {
+const WaveformBars = memo(function WaveformBars({
+  peaks,
+  color,
+}: {
+  peaks: number[];
+  color: string;
+}) {
   return (
     <>
       {peaks.map((peak, i) => (
@@ -60,7 +70,7 @@ function WaveformBars({ peaks, color }: { peaks: number[]; color: string }) {
       ))}
     </>
   );
-}
+});
 
 export function WaveformProgressBar({
   peaks,
@@ -80,10 +90,12 @@ export function WaveformProgressBar({
     theme.palette.text.primary,
     isMiniBar ? 0.1 : 0.2,
   );
-  const fraction = useSmoothPlayedFraction(
-    Math.min(1, Math.max(0, playedFraction)),
-    { isPlaying, smooth: smoothProgress, durationSeconds },
-  );
+  const playedRef = useRef<HTMLDivElement>(null);
+  useSmoothPlayedFraction(playedRef, playedFraction, applyPlayedClip, {
+    isPlaying,
+    smooth: smoothProgress,
+    durationSeconds,
+  });
 
   return (
     <Box
@@ -97,7 +109,7 @@ export function WaveformProgressBar({
       <Box sx={barsRowSx}>
         <WaveformBars peaks={peaks} color={unplayedColor} />
       </Box>
-      <Box sx={playedOverlaySx((1 - fraction) * 100)}>
+      <Box ref={playedRef} sx={playedOverlaySx}>
         <WaveformBars peaks={peaks} color={playedColor} />
       </Box>
     </Box>
